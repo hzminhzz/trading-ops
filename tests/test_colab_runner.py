@@ -751,7 +751,9 @@ def test_detached_wrapper_and_incremental_poll_retries(
 
     def _fake_poll_run(cmd: list[str], **kwargs: object) -> subprocess.CompletedProcess[str]:
         assert cmd == plan.poll_cmd()
-        assert kwargs.get("env", {}).get("PYTHONUNBUFFERED") == "1"  # type: ignore[union-attr]
+        env = kwargs.get("env", {})
+        assert isinstance(env, dict)
+        assert env.get("PYTHONUNBUFFERED") == "1"
         inp = str(kwargs["input"])
         m = re.search(r"offset = (\d+)", inp)
         assert m is not None
@@ -1154,7 +1156,7 @@ def test_facts_remote_and_venv_cache_plan_and_wrapper(
     content_hit.mkdir()
     hit_cmds: list[object] = []
 
-    def _fake_venv_hit(cmd: object, **_kwargs: object) -> subprocess.CompletedProcess[str]:
+    def _fake_venv_hit(cmd: list[str] | str, **_kwargs: object) -> subprocess.CompletedProcess[str]:
         hit_cmds.append(cmd)
         if isinstance(cmd, list) and cmd[0] == "/usr/bin/rclone" and cmd[1] == "copyto":
             Path(cmd[5]).write_bytes(b"tar")
@@ -1175,7 +1177,7 @@ def test_facts_remote_and_venv_cache_plan_and_wrapper(
     content_miss.mkdir()
     miss_calls: list[object] = []
 
-    def _fake_venv_miss(cmd: object, **kwargs: object) -> subprocess.CompletedProcess[str]:
+    def _fake_venv_miss(cmd: list[str] | str, **kwargs: object) -> subprocess.CompletedProcess[str]:
         miss_calls.append(cmd)
         if isinstance(cmd, list) and cmd[0] == "/usr/bin/rclone" and "colab-cache" in cmd[4]:
             raise subprocess.CalledProcessError(1, cmd)

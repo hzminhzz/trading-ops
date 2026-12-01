@@ -16,10 +16,11 @@ import sqlite3
 import tempfile
 from collections import Counter, defaultdict
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from decimal import Decimal as D
 from pathlib import Path
+from typing import TypedDict
 
 import polars as pl
 from copytrade_pm.pm03_account import Account, Instrument, Rulebook
@@ -56,6 +57,24 @@ ROSTERS = {
     "regime.macro/TriadA": tuple(PORTFOLIO_CONFIGS["regime.macro/TriadA"]["members"]),
     **RESEARCH_ROSTERS,
 }
+
+
+class PortfolioOutput(TypedDict):
+    members: list[str]
+    native_source: dict[str, int]
+    train_grid: dict[str, dict]
+    train_native_source_events: int
+    train_min_execution_share: str
+    frozen_k_per_wallet: dict[str, str]
+    k_selection_reason: str
+    train_selected_full_path: dict
+    fixed_k_0_0001_diagnostic: dict
+    fixed_k_0_0001_with_min_order: dict
+    fixed_k_0_0002_unrestricted_diagnostic: dict
+    fixed_k_0_0001_ignores_minimum_order_size: bool
+    fixed_k_0_0001_cost_stress: dict[str, dict]
+    selection_known_before_sample: bool
+    scientific_qualification: str
 
 
 def mill(t: datetime) -> int:
@@ -244,9 +263,17 @@ def build_events(
             counters["blocked_other_wallet_not_yet_verified"] += 1
             continue
         decision = first_native_decision(published)
+        sample = o.sample
+        if sample is None or sample.limits is None:
+            raise ValueError("CHANGED_CHECKPOINT_SOURCE_PROOF_MISSING")
+        stamps: list[int] = []
+        for receipt in sample.receipts:
+            if receipt.state_ms is None:
+                raise ValueError("CHANGED_CHECKPOINT_CLOCK_MISSING")
+            stamps.append(receipt.state_ms)
         deadline = min(
             o.checkpoint_ms + GRID_MS,
-            min(r.state_ms for r in o.sample.receipts) + o.sample.limits.max_state_age_ms,
+            min(stamps) + sample.limits.max_state_age_ms,
         )
         if decision >= deadline:
             counters["expired_native_opportunity"] += 1
@@ -323,7 +350,7 @@ def simulate(
             key=lambda x: x.key,
         )
     )
-    account.rulebook = Rulebook(**{**account.rulebook.__dict__, "permitted": permitted})
+    account.rulebook = replace(account.rulebook, permitted=permitted)
     costs = model_cost(factor)
     by_minute: dict[int, list[Wave]] = defaultdict(list)
     for ev in events:
@@ -417,9 +444,11 @@ def simulate(
                     stats["blocked_fixed_k_risk_or_mark"] += 1
                     failed = True
                     break
+                target_quantities = result["target_quantities"]
+                if not isinstance(target_quantities, dict):
+                    raise TypeError("FIXED_K_TARGET_CONTRACT_INVALID")
                 requested[owner] = {
-                    Instrument.parse(key): decimal(q)
-                    for key, q in result["target_quantities"].items()
+                    Instrument.parse(key): decimal(q) for key, q in target_quantities.items()
                 }
             if failed:
                 continue
@@ -441,7 +470,8 @@ def simulate(
                 stats["blocked_below_min_order"] += 1
                 continue
             if any(
-                abs(q) > quotes[inst].volume_base * costs.max_participation
+                (volume := quotes[inst].volume_base) is None
+                or abs(q) > volume * costs.max_participation
                 for inst, q in external.items()
                 if q
             ):
@@ -634,7 +664,7 @@ def main() -> None:
         event_map[pid] = (events, count)
         all_symbols |= market_symbols(events)
     bars, coverage = load_local_bars(all_symbols)
-    outputs = {}
+    outputs: dict[str, PortfolioOutput] = {}
     for pid, (events, count) in event_map.items():
         initial = {
             str(k): simulate(ROSTERS[pid], events, bars, k=k, stop_ms=mill(SPLIT)) for k in K_GRID

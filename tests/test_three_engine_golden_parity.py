@@ -293,6 +293,8 @@ def test_the_digest_changes_when_the_decision_changes() -> None:
     other_step = step_checkpoint(state=state, frame=large, inputs=_research_inputs())
     other = decision_sha(checkpoint_ms=CHECKPOINT_MS, state=state, step=other_step)
     assert baseline != other
+    assert baseline_step.execution is not None
+    assert other_step.execution is not None
     assert net_intent_rows(baseline_step.execution.net_orders) != net_intent_rows(
         other_step.execution.net_orders
     )
@@ -375,6 +377,7 @@ def test_three_engines_end_to_end_golden_parity(tmp_path: Path, monkeypatch) -> 
     real_step = research_backtest.step_checkpoint
 
     def bt_spy(*, state, frame, inputs=None):
+        assert inputs is not None
         step = real_step(state=state, frame=frame, inputs=inputs)
         bt_captured.append((state, frame, inputs, step))
         return step
@@ -469,6 +472,7 @@ def test_three_engines_end_to_end_golden_parity(tmp_path: Path, monkeypatch) -> 
     pm_captured: list[tuple[KernelState, CheckpointBatch, DecisionInputs, Any]] = []
 
     def pm_spy(*, state, frame, inputs=None):
+        assert inputs is not None
         step = real_step(state=state, frame=frame, inputs=inputs)
         pm_captured.append((state, frame, inputs, step))
         return step

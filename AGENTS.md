@@ -23,5 +23,5 @@ Read-only daily trading operations, wallet evaluation, and prop-challenge resear
 | Fact discovery (`discover_fact_partitions` over `FactStore` manifests) | [ADR 0003](docs/adr/0003-fact-store-discovery.md) |
 | Google Colab execution (`rclone` FactStore mirror, venv cache) | `scripts/colab_research_run.py` (`--help` for flags) |
 | Daily read-only monitoring & upstream promotion checklist | [runbooks/daily-ops.md](runbooks/daily-ops.md) |
-| Verification (`Python >=3.14` via `uv run --frozen --group dev`) | `bash scripts/verify_research.sh` (includes synthetic full-pipeline E2E [`tests/test_full_pipeline_e2e.py`](tests/test_full_pipeline_e2e.py); establishes `ENGINEERING_VERIFIED` only) |
+| Verification (`Python >=3.14` via `uv run --frozen --group dev`) | [Native verification and scope](docs/PYTHON-TYPES.md): `bash scripts/verify_research.sh` runs Ruff, pinned ty, then all pytest tests (includes synthetic full-pipeline E2E [`tests/test_full_pipeline_e2e.py`](tests/test_full_pipeline_e2e.py); establishes `ENGINEERING_VERIFIED` only) |
 | GitHub issues, triage labels, domain glossary/ADRs | [issue-tracker.md](docs/agents/issue-tracker.md), [triage-labels.md](docs/agents/triage-labels.md), [domain.md](docs/agents/domain.md) |

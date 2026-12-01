@@ -31,6 +31,13 @@ DEFAULT_STALE_MARK_MINUTES = 180
 DEFAULT_UTC_BOUNDARY_TOLERANCE_MS = 3_600_000
 
 
+def _integer_stat(value: object) -> int:
+    """Require the integer clock/count schema used by the lazy pipelines."""
+    if not isinstance(value, int):
+        raise TypeError("INTEGER_STAT_REQUIRED")
+    return value
+
+
 def sha256_file(path: Path | str) -> str:
     """Compute SHA-256 hex digest of a file using fixed-size chunked reads."""
     digest = hashlib.sha256()
@@ -479,8 +486,8 @@ def ingest_fills(
     if fills_df.is_empty():
         raise ValueError("UTC_COVERAGE_EMPTY: no fills loaded from archive")
 
-    min_ts_ms = int(stats_df["first_fill_ms"].min())  # type: ignore[arg-type]
-    max_ts_ms = int(stats_df["last_fill_ms"].max())  # type: ignore[arg-type]
+    min_ts_ms = _integer_stat(stats_df["first_fill_ms"].min())
+    max_ts_ms = _integer_stat(stats_df["last_fill_ms"].max())
     assert_utc_coverage(
         min_ts_ms,
         max_ts_ms,
@@ -538,7 +545,11 @@ def _extract_partition_day(path: Path) -> str | None:
     return None
 
 
-_UNSET = object()
+class _Unset:
+    pass
+
+
+_UNSET = _Unset()
 
 
 class LazyPrices:
@@ -572,7 +583,7 @@ class LazyPrices:
         self.end_day = (self.end_dt - timedelta(milliseconds=1)).date().isoformat()
         self.stale_limit_minutes = int(stale_limit_minutes)
         self.cut = int(np.searchsorted(self.grid, split_ms)) if split_ms is not None else None
-        self.engine: str = "streaming" if streaming else "auto"
+        self.engine: Literal["streaming", "auto"] = "streaming" if streaming else "auto"
 
         self._trade_grid_df = pl.DataFrame(
             {
@@ -658,12 +669,12 @@ class LazyPrices:
         coin: str,
         *,
         paths: list[str] | None = None,
-        vike_path: Path | None | object = _UNSET,
+        vike_path: Path | None | _Unset = _UNSET,
     ) -> pl.LazyFrame | None:
         """Build the lazy Parquet scan graph with UTC predicate and projection pushdown."""
         resolved_paths = self.coin_paths(coin) if paths is None else paths
         resolved_vike: Path | None = (
-            self._vike_path(coin) if vike_path is _UNSET else vike_path  # type: ignore[assignment]
+            self._vike_path(coin) if isinstance(vike_path, _Unset) else vike_path
         )
         if not resolved_paths and resolved_vike is None:
             return None
@@ -1224,9 +1235,9 @@ def _stats_from_cse_frame(wallet_stats: pl.DataFrame) -> dict:
         "train_fills": train_fills,
         "oos_fills": oos_fills,
         "total_fills": total_fills,
-        "first_fill_ms": int(first_raw) if first_raw is not None else None,
-        "last_train_fill_ms": int(last_train_raw) if last_train_raw is not None else None,
-        "last_fill_ms": int(last_raw) if last_raw is not None else None,
+        "first_fill_ms": _integer_stat(first_raw) if first_raw is not None else None,
+        "last_train_fill_ms": _integer_stat(last_train_raw) if last_train_raw is not None else None,
+        "last_fill_ms": _integer_stat(last_raw) if last_raw is not None else None,
     }
 
 

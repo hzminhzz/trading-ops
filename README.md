@@ -14,13 +14,15 @@ Private operations workspace for Phase-D wallet research, kernel-backed prop-cha
 ## Quick start (read-only)
 
 ```bash
-uv sync
+uv sync --frozen --group dev
+# Set PROP_PRODUCTION_ROOT when the Prop companion is an isolated worktree.
 bash scripts/verify_research.sh
 uv run copytrade-pm capabilities list
 ```
 
 ## Key entrypoints
 
+- **Python verification:** [Native Ruff, ty, and pytest workflow](docs/PYTHON-TYPES.md)
 - **Operating contract & mandatory lessons:** [AGENTS.md](AGENTS.md) and [LESSONS.md](LESSONS.md)
 - **Phase-D architecture & ADRs:** [CHANGELOG.md](CHANGELOG.md), [ADR 0002](docs/adr/0002-single-canonical-rulebook-source.md), [ADR 0003](docs/adr/0003-fact-store-discovery.md), [ADR 0004](docs/adr/0004-slice4-kernel-research-path.md)
 - **Research engine:** `src/trading_ops/research/` (`scoring.py`, `backtest.py`, `golden.py`, `fee_schedule.py`, `prop_firm_fees.json`)

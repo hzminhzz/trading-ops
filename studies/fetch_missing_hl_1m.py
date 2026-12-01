@@ -10,6 +10,7 @@ import hashlib
 import json
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import TypedDict
 from urllib.request import Request, urlopen
 
 import polars as pl
@@ -19,6 +20,17 @@ START = 1794441600000  # 2026-11-12T00:00Z
 END = 1794614400000  # 2026-11-14T00:00Z exclusive
 ROOT = Path("data/private/hyperliquid_candles_1m_20261112_13")
 URL = "https://api.hyperliquid.xyz/info"
+
+
+class CandleRow(TypedDict):
+    timestamp: datetime
+    symbol: str
+    open: float
+    high: float
+    low: float
+    close: float
+    volume: float
+    trade_count: int
 
 
 def fetch(coin: str) -> tuple[pl.DataFrame, dict]:
@@ -48,7 +60,7 @@ def fetch(coin: str) -> tuple[pl.DataFrame, dict]:
             continue
         if obj["s"] != coin or obj["i"] != "1m" or obj["T"] != ts + 59_999:
             raise ValueError("HL_CANDLE_IDENTITY_MISMATCH")
-        row = {
+        row: CandleRow = {
             "timestamp": datetime.fromtimestamp(ts / 1000, UTC),
             "symbol": coin,
             "open": float(obj["o"]),

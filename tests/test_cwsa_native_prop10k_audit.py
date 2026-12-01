@@ -123,6 +123,8 @@ def test_native_fixed_k_quantity_contract_uses_source_notional_and_follower_pric
         max_market_notional_usd=Decimal(1000),
         pod_loss_budget_usd=Decimal(50),
     )
+    assert isinstance(intent["target_notionals_usd"], dict)
+    assert isinstance(intent["target_quantities"], dict)
     assert intent["sizing_policy"] == "FIXED_K_NATIVE_QUANTITY"
     assert intent["target_notionals_usd"][key] == "8.00"
     assert abs(Decimal(intent["target_quantities"][key]) - Decimal(8) / Decimal(95)) < Decimal(

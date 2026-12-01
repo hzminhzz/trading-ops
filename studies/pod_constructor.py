@@ -24,7 +24,10 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from itertools import combinations, product
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:
+    import polars as pl
 
 import numpy as np
 from copytrade_kernel.rulebooks import ChallengeRulebookSpec, RulebookCatalog
@@ -566,13 +569,25 @@ class RosterCUSUMState:
             else ()
         )
         lat_ep = data.get("latched_at_episode")
+        decay = data.get("s_decay", 0.0)
+        tilt = data.get("s_tilt", 0.0)
+        episodes = data.get("episodes_observed", 0)
+        if (
+            not isinstance(decay, (int, float, str))
+            or not isinstance(tilt, (int, float, str))
+            or not isinstance(episodes, (int, float, str))
+        ):
+            raise TypeError("CUSUM_INVALID_PERSISTED_NUMBER")
+        status = str(data.get("status", "OK"))
+        if status not in ("OK", "WARN_THROTTLE_0.5X", "KILL_CONTAIN_0X"):
+            raise ValueError("CUSUM_INVALID_PERSISTED_STATUS")
         return cls(
             alias=str(data["alias"]),
-            s_decay=float(data.get("s_decay", 0.0)),  # type: ignore[arg-type]
-            s_tilt=float(data.get("s_tilt", 0.0)),  # type: ignore[arg-type]
-            episodes_observed=int(data.get("episodes_observed", 0)),  # type: ignore[arg-type]
+            s_decay=float(decay),
+            s_tilt=float(tilt),
+            episodes_observed=int(episodes),
             recent_symbol_notionals=recent,
-            status=str(data.get("status", "OK")),  # type: ignore[arg-type]
+            status=status,
             reasons=reasons,
             terminal_kill_latched=bool(data.get("terminal_kill_latched", False)),
             latched_at_episode=int(lat_ep) if isinstance(lat_ep, (int, float)) else None,
@@ -677,7 +692,7 @@ def _write_aligned_coin_arrays(
 
 
 def build_tensor_from_unit_replays(
-    unit_pos_by_alias: dict[str, dict[str, object]],
+    unit_pos_by_alias: dict[str, dict[str, pl.DataFrame]],
     timestamps_ms: Sequence[int] | np.ndarray,
     *,
     pod_equity_usd: float = 10_000.0,
@@ -724,7 +739,7 @@ def build_tensor_from_unit_replays(
     for ti, alias in enumerate(aliases):
         for coin, df_obj in unit_pos_by_alias[alias].items():
             si = sym_idx[coin]
-            df = df_obj  # type: ignore[assignment]
+            df = df_obj
             if df.height == 0 or n_bars == 0:
                 continue
 
