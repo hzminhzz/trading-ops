@@ -1115,9 +1115,6 @@ def test_fetch_bybit_usdt_perp_specs_parses_lot_size_filter_and_user_agent(
         def __enter__(self):
             return self
 
-        def __exit__(self, *args):
-            return False
-
     def fake_urlopen(req, timeout=0):
         seen_user_agents.append(req.get_header("User-agent"))
         idx = 1 if "cursor=page2" in req.full_url else 0

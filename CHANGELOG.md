@@ -2,6 +2,13 @@
 
 All notable changes to `trading-ops` are documented in this file.
 
+## [Native Python type verification] - 2026-12-02
+
+### Changed
+- Added locked ty 1.0.0 before the complete native pytest suite, covering all source, scripts, studies, and tests. Successful type evidence requires the actual nonempty indexed scope to match the owned Python inventory.
+- Typed study and kernel boundaries, narrowed optional source clocks and market volumes, and rejected invalid persisted CUSUM fields. Financial formulas, PIT policy, and production compatibility revisions remain unchanged.
+- Added executable type-contract regressions and documented explicit Prop companion resolution in [PYTHON-TYPES.md](docs/PYTHON-TYPES.md).
+
 ## [Stage-1 FollowerExecutionStream Defaults] - 2026-11-26
 
 ### Changed

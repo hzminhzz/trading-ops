@@ -147,8 +147,12 @@ def _record_day_batch(
 ) -> None:
     if frame.height > 0 and "first_known_at_ms" in frame.columns:
         non_null = frame["first_known_at_ms"].drop_nulls()
-        fk_min = int(non_null.min()) if len(non_null) else None
-        fk_max = int(non_null.max()) if len(non_null) else None
+        fk_min = non_null.min() if len(non_null) else None
+        fk_max = non_null.max() if len(non_null) else None
+        if (fk_min is not None and not isinstance(fk_min, int)) or (
+            fk_max is not None and not isinstance(fk_max, int)
+        ):
+            raise ValueError("FACT_FIRST_KNOWN_CLOCK_MUST_BE_INTEGER")
     else:
         fk_min = fk_max = None
     with dst.connect() as con:

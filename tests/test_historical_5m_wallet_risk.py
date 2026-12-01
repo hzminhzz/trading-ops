@@ -111,6 +111,8 @@ def test_order_size_is_source_notional_times_k_not_leader_fills():
         max_market_notional_usd=D(2000),
         pod_loss_budget_usd=D(166),
     )
+    assert isinstance(intent["target_notionals_usd"], dict)
+    assert isinstance(intent["target_quantities"], dict)
     assert D(intent["target_notionals_usd"][key]) == D(12)
     assert D(intent["target_quantities"][key]) == D(12) / 95
     assert intent["order_route"] == "NONE"

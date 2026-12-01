@@ -18,7 +18,7 @@ import json
 import math
 import sqlite3
 from array import array
-from collections import Counter
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import ROUND_DOWN
@@ -493,7 +493,7 @@ def replay_unit(
     )
     event_index = 0
     costs = cost_model()
-    counters = Counter()
+    counters: dict[str, int | D] = defaultdict(int)
     disabled_symbols: set[str] = set()
     pending_unpriced: set[str] = set()
     first_gap: dict | None = None
@@ -568,8 +568,8 @@ def replay_unit(
     for now in range(ms(start), ms(end), MINUTE):
         # No information from current or future bars is used for a checkpoint.
         while event_index < len(events) and events[event_index][0] < now:
-            _, kind, payload = events[event_index]
-            if kind == 0:
+            _, _kind, payload = events[event_index]
+            if isinstance(payload, Fill):
                 _changed_book(book, payload.symbol, payload.delta)
             else:
                 gap = max(
@@ -627,9 +627,11 @@ def replay_unit(
                     max_market_notional_usd=D(100000000000),
                     pod_loss_budget_usd=D(100000000),
                 )
+                target_quantities = proposed["target_quantities"]
+                if not isinstance(target_quantities, dict):
+                    raise ValueError("FIXED_K_TARGET_CONTRACT_INVALID")
                 desired = {
-                    Instrument.parse(key): d(value)
-                    for key, value in proposed["target_quantities"].items()
+                    Instrument.parse(key): d(value) for key, value in target_quantities.items()
                 }
                 active_or_desired = set(desired) | {
                     inst for inst, quantity in account.quantities.items() if quantity
@@ -743,14 +745,18 @@ def aggregate_sized_portfolio(
     end: datetime = END,
 ) -> dict:
     """Equal-footing economic sensitivity, NOT an executable netted PM03 fill tape."""
-    if any(k_by_member[m] is None for m in members):
-        return {"status": "BLOCKED_MISSING_TRAIN_K"}
+    weights: dict[str, D] = {}
+    for member in members:
+        weight = k_by_member[member]
+        if weight is None:
+            return {"status": "BLOCKED_MISSING_TRAIN_K"}
+        weights[member] = weight
     if any(m not in curves for m in members):
         return {"status": "BLOCKED_MISSING_UNIT_EQUITY_PATH"}
     count = min(len(curves[m]) for m in members)
     if not count:
         return {"status": "BLOCKED_NO_SHARED_MARKED_MINUTES"}
-    if any(k_by_member[m] < 0 for m in members):
+    if any(weights[m] < 0 for m in members):
         raise ValueError("NEGATIVE_SCENARIO_K")
     train_boundary = (ms(train_end) - ms(start)) // MINUTE
     if count < train_boundary:
@@ -767,7 +773,7 @@ def aggregate_sized_portfolio(
     first_breach = None
     final = initial
     for i in range(count):
-        eq = initial + sum(float(k_by_member[m]) * curves[m][i] for m in members)
+        eq = initial + sum(float(weights[m]) * curves[m][i] for m in members)
         if i and i % 1440 == 0:
             daily_baseline = final
         minimum = min(minimum, eq)
@@ -784,6 +790,8 @@ def aggregate_sized_portfolio(
         if first_breach is None and (eq <= 9500 or eq <= daily_baseline - 300):
             first_breach = date(ms(start) + i * MINUTE)
         final = eq
+    if oct_boundary_equity is None:
+        raise ValueError("MISSING_TRAIN_BOUNDARY_EQUITY")
     fully_observed = count == (ms(end) - ms(start)) // MINUTE
     return {
         "status": "COMPLETE_RETROSPECTIVE_SCENARIO"
@@ -828,6 +836,7 @@ def report(
     for coin in sorted(symbols):
         market.add(coin)
     wallets = {}
+    calibrated: dict[str, D | None] = {}
     curves = {}
     for alias, source in sources.items():
         unit = (
@@ -844,6 +853,7 @@ def report(
             else None,
             budget,
         )
+        calibrated[alias] = wallet_k
         wallets[alias] = {
             "registry": registry[alias],
             "source": source.validation,
@@ -854,21 +864,14 @@ def report(
             "calibrated_k": str(wallet_k) if wallet_k is not None else None,
             "calibrated_train_drawdown_usd": (
                 str(wallet_k * d(unit["train_unit_max_drawdown_usd"]))
-                if wallet_k is not None
+                if wallet_k is not None and unit is not None
                 else None
             ),
             "unit": unit,
         }
     scenario_portfolios = {}
     for name, members in ROSTERS.items():
-        k_by_member = {
-            m: (
-                d(wallets[m]["research_calibrated_k"])
-                if wallets[m]["research_calibrated_k"] is not None
-                else None
-            )
-            for m in members
-        }
+        k_by_member = {m: calibrated[m] for m in members}
         scenario_portfolios[name] = {
             "members": members,
             "k_by_member": {m: wallets[m]["research_calibrated_k"] for m in members},

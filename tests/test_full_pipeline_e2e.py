@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import sqlite3
 import sys
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass
@@ -696,7 +696,7 @@ def _open_guardian_stack(
     *,
     initialize: bool,
     fill_on_submit: bool = False,
-) -> Iterator[GuardianStack]:
+) -> Generator[GuardianStack]:
     from prop_production.checkpoint_receiver import CheckpointSourceReceiver
     from prop_production.copy_mandates import CopyMandate
     from prop_production.evidence import sign as prod_sign

@@ -17,7 +17,7 @@ copytrade-kernel = { git = "https://github.com/hzminhzz/prop-production.git", su
 copytrade-pm = { git = "https://github.com/hzminhzz/copytrade-pm.git", rev = "a2cf400c3aeb7a9d47be87b6e1576bde3bda2669" }
 
 [dependency-groups]
-dev = ["pytest>=8.3", "ruff>=0.8"]
+dev = ["pytest>=8.3", "ruff>=0.8", "ty==1.0.0"]
 
 [tool.ruff]
 line-length = 100
@@ -26,3 +26,16 @@ line-length = 100
 # `src/` holds the kernel-backed research package; `studies/` keeps the dated
 # research scripts importable exactly as before.
 pythonpath = ["src", "studies"]
+
+[tool.ty.src]
+include = ["src", "scripts", "studies", "tests"]
+
+[tool.ty.environment]
+root = ["src", "studies", "scripts", "tests", "."]
+python-version = "3.14"
+
+[tool.ty.rules]
+blanket-ignore-comment = "error"
+
+[tool.ty.analysis]
+respect-type-ignore-comments = false
